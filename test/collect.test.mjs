@@ -136,3 +136,44 @@ test('client retries 429 and 5xx but not other client errors', async () => {
   await assert.rejects(refused.client.json('https://a.b/'), /HTTP 403/);
   assert.equal(refused.count(), 1);
 });
+
+test('merges the same tender sent to PNCP by two systems', async () => {
+  const twin = { numeroCompra: '015204', objetoCompra: 'Aquisição de monitores para a CODEVIDA', dataEncerramentoProposta: '2027-01-10T09:00:00' };
+  const records = [
+    record(1, { numeroCompra: '15204', objetoCompra: 'Aquisição de monitores para uso da CODEVIDA' }),
+    record(2, twin),
+    record(3, { numeroCompra: '15204', objetoCompra: 'Serviço de poda de árvores' }),
+  ];
+  const { tenders } = await run(fakeClient({ records, rows: [['X', '1/2026', 'PREG&#195;O ELETR&#212;NICO', 'LAJEADO-TO']] }));
+  assert.equal(tenders.length, 2);
+  assert.equal(tenders[0].closesAt, '2027-01-10T09:00:00');
+  assert.equal(tenders[0].sources.length, 2);
+  assert.deepEqual(tenders[0].aliases, ['111-1-000002/2026']);
+});
+
+test('matches a portal tender by description when PNCP uses another number', async () => {
+  const object = 'Aquisição de pedra britada para manutenção das estradas rurais';
+  const client = fakeClient({
+    records: [record(10664, { objetoCompra: object, dataEncerramentoProposta: '2027-01-03T08:00:00' })],
+    rows: [['MUNICIPIO DE SANTOS', '126/2026', 'PREG&#195;O ELETR&#212;NICO', 'SANTOS-SP']],
+  });
+  const { text } = client;
+  client.text = async (url) => (await text(url)).replace('PAPEL A4 N&#186; 1', object);
+  const { tenders } = await run(client);
+  assert.equal(tenders.length, 1);
+  assert.deepEqual(tenders[0].sources.map((source) => source.name), ['PNCP', 'BLL', 'BNC']);
+});
+
+test('includes imported tenders once and ignores the ones already closed', async () => {
+  const importedRow = (number, disputeAt) => ({
+    org: 'MUNICIPIO DE DUMONT', number, modality: 'PREGÃO ELETRÔNICO', city: 'DUMONT-SP', status: '',
+    publishedAt: '04/12/2026 10:00', disputeAt, url: 'https://bllcompras.com/Process/ProcessView?param1=1',
+  });
+  const imported = [importedRow('025/2026', '04/01/2027 09:00'), importedRow('024/2026', '20/12/2026 09:00')];
+  const rows = [['MUNICIPIO DE LAJEADO', '22/2026', 'PREG&#195;O ELETR&#212;NICO', 'LAJEADO-TO']];
+  const first = await run(fakeClient({ rows }), EMPTY, { imported });
+  assert.deepEqual(first.tenders.map((tender) => tender.number), ['025/2026']);
+  assert.equal(first.tenders[0].object, 'PAPEL A4 Nº 1');
+  const second = await run(fakeClient({ rows }), first, { imported });
+  assert.equal(second.tenders.length, 1);
+});

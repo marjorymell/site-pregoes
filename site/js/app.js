@@ -36,8 +36,12 @@ const state = {
 };
 
 const segmentsOf = (tender) => [tender.object ?? '', ...(state.items[tender.id] ?? []).map(([description]) => description)];
-const isStarred = (tender) => state.marks.get(tender.id) === 'star';
-const isHidden = (tender) => state.marks.get(tender.id) === 'hide';
+const markOf = (tender) => {
+  const id = [tender.id, ...(tender.aliases ?? [])].find((key) => state.marks.has(key));
+  return state.marks.get(id) ?? null;
+};
+const isStarred = (tender) => markOf(tender) === 'star';
+const isHidden = (tender) => markOf(tender) === 'hide';
 const hasSource = (tender, name) => tender.sources.some((source) => source.name === name);
 const isFresh = (tender) => tender.firstSeenAt > state.firstRun && hoursBetween(tender.firstSeenAt, state.now) <= 24;
 const isUrgent = (tender) => daysBetween(state.now, tender.closesAt) <= URGENT_DAYS;
@@ -106,8 +110,9 @@ function renderRail() {
 }
 
 function setMark(tender, mark) {
-  const previous = state.marks.get(tender.id);
+  const previous = markOf(tender);
   const apply = (value) => {
+    for (const alias of tender.aliases ?? []) state.marks.delete(alias);
     if (value) state.marks.set(tender.id, value);
     else state.marks.delete(tender.id);
     if (!saveMarks(state.marks)) showToast('O navegador não deixou salvar esta marcação.');
@@ -153,6 +158,12 @@ function renderItems(tender, match) {
     showAll);
 }
 
+function openLabel(sources, position) {
+  const { name } = sources[position];
+  const repeated = sources.slice(0, position).filter((source) => source.name === name).length;
+  return (OPEN_LABELS[name] ?? 'Abrir no sistema de origem') + (repeated ? ` (${repeated + 1})` : '');
+}
+
 function renderDetails(tender, match) {
   const facts = [
     ['Órgão', tender.org],
@@ -170,7 +181,7 @@ function renderDetails(tender, match) {
     el('dl', { class: 'facts' }, facts.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value)))),
     el('div', { class: 'links' }, tender.sources.map((source, position) =>
       el('a', { class: position ? 'quiet bordered' : 'button', href: source.url, target: '_blank', rel: 'noopener' },
-        OPEN_LABELS[source.name] ?? 'Abrir no sistema de origem', position === 0 && icon('external')))),
+        openLabel(tender.sources, position), position === 0 && icon('external')))),
     renderItems(tender, match));
 }
 

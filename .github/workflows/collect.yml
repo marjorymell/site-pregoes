@@ -2,10 +2,11 @@ name: Collect tenders
 
 on:
   schedule:
-    # 08:47, 10:37 and 18:17 in São Paulo (UTC-3)
-    - cron: '47 11 * * *'
-    - cron: '37 13 * * *'
-    - cron: '17 21 * * *'
+    # Every two hours from 06:23 to 20:23 in São Paulo (UTC-3), because GitHub may skip some runs
+    - cron: '23 9-23/2 * * *'
+  push:
+    branches: [main]
+    paths: ['imports/**']
   workflow_dispatch:
     inputs:
       items_minutes:

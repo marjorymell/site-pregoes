@@ -14,7 +14,7 @@ Electronic and in-person auctions (*pregão*) and electronic waivers (*dispensa 
 
 ## How it works
 
-1. GitHub Actions runs the **Collect tenders** workflow three times a day; the last morning run is scheduled for 10:37, so the data is ready by noon.
+1. GitHub Actions runs the **Collect tenders** workflow every two hours from 06:23 to 20:23 (São Paulo time).
 2. Tenders found in more than one source are merged into one.
 3. The result is saved to the `data` branch, which always holds a single commit.
 4. The **Publish site** workflow deploys `site/` and the collected data to GitHub Pages.
@@ -26,6 +26,16 @@ Keyword filtering happens in the browser. Categories, words and marked tenders a
 | `tenders.json` | Open tenders |
 | `items.json` | Items of each tender: description, quantity, unit and estimated unit price |
 | `meta.json` | Last update, run history and warnings |
+
+## Importing older tenders
+
+BLL and BNC list only their 100 most recent tenders, so older ones that are not in PNCP have to be imported once from a search page saved in the browser:
+
+```bash
+npm run import -- path/to/saved-page.html
+```
+
+The command writes the São Paulo tenders to `imports/`. Pushing that folder starts a new collection.
 
 ## Running locally
 

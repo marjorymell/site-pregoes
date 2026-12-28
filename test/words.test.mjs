@@ -32,6 +32,8 @@ test('default words find the real tenders seen during research', () => {
     ['Informática', 'Equipamentos de informática para o CITEC'],
     ['Papelaria', 'Registro de preços para materiais de expediente e suprimentos de escritório'],
     ['Eletrodomésticos', 'Refrigerador e frigobares'],
+    ['Eletrodomésticos', 'Aquisição de diversos equipamentos eletroeletrônicos'],
+    ['Toner e cartuchos', 'Aquisições futuras e parceladas de suprimentos para impressoras'],
   ];
   for (const [name, text] of samples) {
     const category = DEFAULT_CATEGORIES.find((item) => item.name === name);

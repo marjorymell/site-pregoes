@@ -34,14 +34,22 @@ function toTender(row, portal) {
   };
 }
 
+export const selectTenders = (rows, portal) =>
+  rows
+    .filter((row) => STATE_SUFFIX.test(row.city) && MODALITIES[row.modality])
+    .map((row) => toTender(row, portal));
+
+export function portalOf(url) {
+  const { host } = new URL(url);
+  return Object.keys(PORTALS).find((portal) => new URL(PORTALS[portal]).host === host);
+}
+
 export async function fetchPortal(client, portal) {
   const rows = parseList(await client.text(PORTALS[portal]), PORTALS[portal]);
   if (!rows.length) throw new Error('Page loaded without the tender list');
   return {
     keys: rows.map((row) => [row.org, row.number, row.modality].join(':')),
-    tenders: rows
-      .filter((row) => STATE_SUFFIX.test(row.city) && MODALITIES[row.modality])
-      .map((row) => toTender(row, portal)),
+    tenders: selectTenders(rows, portal),
   };
 }
 

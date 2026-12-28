@@ -6,6 +6,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "collect": "node scripts/collect.mjs",
+    "import": "node scripts/import.mjs",
     "test": "node --test \"test/*.test.mjs\""
   }
 }

@@ -1,23 +1,32 @@
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from './http.mjs';
-import { createMatcher } from './match.mjs';
+import { createMatcher, groupDuplicates } from './match.mjs';
 import { fetchItems, fetchOpenTenders, MODALITIES } from './pncp.mjs';
-import { fetchDetails, fetchPortal, PORTALS } from './portals.mjs';
+import { fetchDetails, fetchPortal, PORTALS, portalOf, selectTenders } from './portals.mjs';
 import { toLocal } from './time.mjs';
 
 const RUNS_TO_KEEP = 90;
-const MAX_CONSECUTIVE_ITEM_FAILURES = 5;
+const MAX_CONSECUTIVE_FAILURES = 5;
 
 const isPncp = (tender) => tender.sources[0].name === 'PNCP';
 
 function addSources(tender, sources) {
-  const names = new Set(tender.sources.map((source) => source.name));
-  tender.sources.push(...sources.filter((source) => !names.has(source.name)));
+  for (const source of sources) {
+    // BLL and BNC generate a new link on every read, so only PNCP links can be compared by address.
+    const isKnown = tender.sources.some((other) => (source.name === 'PNCP' ? other.url === source.url : other.name === source.name));
+    if (!isKnown) tender.sources.push(source);
+  }
 }
 
-export async function collect({ client, previous, now = new Date(), itemsMinutes = 25, log = console.log }) {
+function absorb(target, duplicate) {
+  addSources(target, duplicate.sources);
+  target.aliases = [...new Set([...(target.aliases ?? []), duplicate.id, ...(duplicate.aliases ?? [])])];
+  if (duplicate.firstSeenAt < target.firstSeenAt) target.firstSeenAt = duplicate.firstSeenAt;
+}
+
+export async function collect({ client, previous, imported = [], now = new Date(), itemsMinutes = 25, log = console.log }) {
   const startedAt = toLocal(now);
   const isOpen = (tender) => !tender.closesAt || tender.closesAt > startedAt;
   const old = new Map(previous.tenders.map((tender) => [tender.id, tender]));
@@ -58,6 +67,15 @@ export async function collect({ client, previous, now = new Date(), itemsMinutes
     tender.firstSeenAt = known?.firstSeenAt ?? startedAt;
     tender.itemsVersion = known?.itemsVersion ?? null;
     if (known) addSources(tender, known.sources);
+    if (known?.aliases) tender.aliases = known.aliases;
+  }
+
+  for (const [first, ...duplicates] of groupDuplicates(tenders.values())) {
+    for (const duplicate of duplicates) {
+      absorb(first, duplicate);
+      if (duplicate.closesAt < first.closesAt) first.closesAt = duplicate.closesAt;
+      tenders.delete(duplicate.id);
+    }
   }
 
   const portalTenders = new Map([...old.values()].filter((t) => !isPncp(t) && isOpen(t)).map((t) => [t.id, t]));
@@ -82,20 +100,29 @@ export async function collect({ client, previous, now = new Date(), itemsMinutes
 
   if (!successes) throw new Error('Every source failed');
 
+  const importedTenders = Object.keys(PORTALS).flatMap((portal) =>
+    selectTenders(imported.filter((row) => portalOf(row.url) === portal), portal));
+  for (const tender of importedTenders.filter(isOpen)) {
+    if (!portalTenders.has(tender.id)) portalTenders.set(tender.id, { ...tender, firstSeenAt: startedAt });
+  }
+
   const findInPncp = createMatcher(tenders.values());
+  const detailFailures = {};
   for (const tender of portalTenders.values()) {
-    const match = findInPncp(tender);
-    if (match) {
-      addSources(match, tender.sources);
-      if (tender.firstSeenAt < match.firstSeenAt) match.firstSeenAt = tender.firstSeenAt;
-      continue;
-    }
-    if (!tender.object) {
+    let match = findInPncp(tender);
+    if (!match && !tender.object && (detailFailures[tender.platform] ?? 0) < MAX_CONSECUTIVE_FAILURES) {
       try {
         Object.assign(tender, await fetchDetails(client, tender));
+        detailFailures[tender.platform] = 0;
+        match = findInPncp(tender);
       } catch (error) {
+        detailFailures[tender.platform] = (detailFailures[tender.platform] ?? 0) + 1;
         warn('details-failed', tender.platform, `${tender.org} ${tender.number}: ${error.message}`);
       }
+    }
+    if (match) {
+      absorb(match, tender);
+      continue;
     }
     if (isOpen(tender)) tenders.set(tender.id, tender);
   }
@@ -118,7 +145,7 @@ export async function collect({ client, previous, now = new Date(), itemsMinutes
       failuresInARow = 0;
     } catch (error) {
       log(`Items failed for ${tender.id}: ${error.message}`);
-      if (++failuresInARow === MAX_CONSECUTIVE_ITEM_FAILURES) {
+      if (++failuresInARow === MAX_CONSECUTIVE_FAILURES) {
         warn('source-failed', 'PNCP', `items: ${error.message}`);
         break;
       }
@@ -154,6 +181,15 @@ async function readJson(path, fallback) {
   }
 }
 
+async function readImports(dir) {
+  const names = await readdir(dir).catch((error) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  const lists = await Promise.all(names.filter((name) => name.endsWith('.json')).map((name) => readJson(join(dir, name), [])));
+  return lists.flat();
+}
+
 async function main() {
   const dir = process.env.DATA_DIR ?? 'data';
   const file = (name) => join(dir, `${name}.json`);
@@ -166,7 +202,8 @@ async function main() {
     meta: await readJson(file('meta'), {}),
   };
   const client = createClient({ delays: { 'pncp.gov.br': 1_500 } });
-  const result = await collect({ client, previous, itemsMinutes });
+  const imported = await readImports('imports');
+  const result = await collect({ client, previous, imported, itemsMinutes });
 
   await mkdir(dir, { recursive: true });
   for (const [name, content] of Object.entries(result)) await writeFile(file(name), JSON.stringify(content));
