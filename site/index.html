@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pregões SP</title>
+  <meta name="description" content="Pregões e dispensas eletrônicas abertos no estado de São Paulo.">
+  <meta name="theme-color" content="#f47b20">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+    <symbol id="icon-hide" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9"/></symbol>
+  </svg>
+
+  <a class="skip" href="#main">Ir para a lista</a>
+
+  <div class="shell">
+    <aside class="rail">
+      <h1>Pregões SP</h1>
+      <nav aria-label="Categorias" id="categories"></nav>
+      <nav aria-label="Minhas marcações" id="marks"></nav>
+      <button type="button" class="rail-action" id="edit-words">Editar minhas palavras</button>
+      <p class="updated" id="updated"></p>
+    </aside>
+
+    <main id="main" tabindex="-1">
+      <div id="warnings" role="status"></div>
+
+      <section id="list-view">
+        <h2 id="list-title">Carregando</h2>
+        <form class="filters" id="filters" role="search">
+          <label class="search">
+            <span class="visually-hidden">Buscar na lista</span>
+            <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+            <input type="search" name="text" placeholder="Buscar por produto, órgão, cidade ou número" autocomplete="off">
+          </label>
+          <label>Modalidade
+            <select name="modality">
+              <option value="">Todas</option>
+              <option value="pregao-eletronico">Pregão eletrônico</option>
+              <option value="pregao-presencial">Pregão presencial</option>
+              <option value="dispensa-eletronica">Dispensa eletrônica</option>
+            </select>
+          </label>
+          <label>Cidade
+            <select name="city"><option value="">Todas</option></select>
+          </label>
+          <label>Prazo
+            <select name="days">
+              <option value="">Qualquer</option>
+              <option value="2">Até 2 dias</option>
+              <option value="7">Até 7 dias</option>
+              <option value="15">Até 15 dias</option>
+            </select>
+          </label>
+          <label>Portal
+            <select name="source">
+              <option value="">Todos</option>
+              <option value="PNCP">PNCP</option>
+              <option value="BLL">BLL</option>
+              <option value="BNC">BNC</option>
+              <option value="outside">Fora do PNCP</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" name="fresh"> Só novos</label>
+          <button type="reset" class="quiet" id="clear-filters" hidden>Limpar filtros</button>
+        </form>
+        <div id="results" aria-busy="true"></div>
+      </section>
+
+      <section id="words-view" hidden></section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript>Este site precisa de JavaScript para mostrar os pregões.</noscript>
+</body>
+</html>

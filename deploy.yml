@@ -1,0 +1,42 @@
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**']
+  workflow_run:
+    workflows: [Collect tenders]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Add collected data
+        run: |
+          git fetch --depth=1 origin data
+          mkdir -p site/data
+          git archive FETCH_HEAD | tar -x -C site/data
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5

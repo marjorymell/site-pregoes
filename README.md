@@ -2,10 +2,6 @@
 
 Personal website that gathers open public tenders from the state of São Paulo, Brazil, in one place and filters them by keyword.
 
-## Status
-
-The daily collection is ready. The website is the next step.
-
 ## Data sources
 
 | Source | What is read |
@@ -21,6 +17,9 @@ Electronic and in-person auctions (*pregão*) and electronic waivers (*dispensa 
 1. GitHub Actions runs the **Collect tenders** workflow three times a day; the last morning run is scheduled for 10:37, so the data is ready by noon.
 2. Tenders found in more than one source are merged into one.
 3. The result is saved to the `data` branch, which always holds a single commit.
+4. The **Publish site** workflow deploys `site/` and the collected data to GitHub Pages.
+
+Keyword filtering happens in the browser. Categories, words and marked tenders are saved only in the visitor's local storage.
 
 | File | Content |
 |---|---|
@@ -37,4 +36,10 @@ npm test
 npm run collect
 ```
 
+To open the site, copy `data/` into `site/` and serve that folder with any static server.
+
 `ITEMS_MINUTES` limits the time spent reading items (default: 25). Tenders left without items are picked up in the next run.
+
+## Credits
+
+The [Public Sans](https://github.com/uswds/public-sans) typeface is distributed under the SIL Open Font License.
