@@ -27,6 +27,10 @@ Keyword filtering happens in the browser. Categories, words and marked tenders a
 | `items.json` | Items of each tender: description, quantity, unit and estimated unit price |
 | `meta.json` | Last update, run history and warnings |
 
+## Downloading documents
+
+Starred tenders can be downloaded as a single zip, with one folder per tender and a summary spreadsheet. The browser fetches the files directly from PNCP. Tenders that exist only in BLL or BNC get a text file with the link instead.
+
 ## Importing older tenders
 
 BLL and BNC list only their 100 most recent tenders, so older ones that are not in PNCP have to be imported once from a search page saved in the browser:

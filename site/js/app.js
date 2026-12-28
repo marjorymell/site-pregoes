@@ -3,6 +3,7 @@ import {
   daysBetween, formatCount, formatDateTime, formatDay, formatMoney, formatOrg, formatRemaining, formatWholeMoney,
   hoursBetween, nowInSaoPaulo, plural, relativeDay,
 } from './format.js';
+import { createPackage } from './package.js';
 import { defaultCategories, loadCategories, loadMarks, parseCategories, saveCategories, saveMarks } from './store.js';
 import { createIndex, matchCategory, splitHighlights, toStems } from './words.js';
 import { renderWordsView } from './words-view.js';
@@ -158,6 +159,46 @@ function renderItems(tender, match) {
     showAll);
 }
 
+function selectionFor(tender) {
+  const position = state.tenders.indexOf(tender);
+  const found = state.matches.map((matches) => matches.get(position));
+  return {
+    tender,
+    categories: state.categories.filter((_, i) => found[i]).map(({ name }) => name),
+    items: state.items[tender.id] ?? [],
+    matched: new Set(found.flatMap((match) => [...(match?.segments ?? [])]).map((segment) => segment - 1)),
+  };
+}
+
+let isDownloading = false;
+
+async function download(tenders, button) {
+  if (isDownloading) {
+    showToast('Já existe um download em andamento.');
+    return;
+  }
+  isDownloading = true;
+  const label = button.textContent;
+  button.disabled = true;
+  try {
+    const { blob, files, incomplete } = await createPackage(tenders.map(selectionFor), (current, total) => {
+      button.textContent = total === 1 ? 'Baixando…' : `Baixando ${current} de ${total}…`;
+    });
+    const url = URL.createObjectURL(blob);
+    el('a', { href: url, download: `pregoes-${nowInSaoPaulo().slice(0, 10)}.zip` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    const pending = incomplete ? ` Em ${plural(incomplete, 'processo', 'processos')}, baixe pelo link que está na pasta.` : '';
+    showToast(`Zip pronto com ${plural(files, 'arquivo', 'arquivos')}.${pending}`);
+  } catch (error) {
+    console.error(error);
+    showToast('Não foi possível montar o zip. Tente de novo.');
+  } finally {
+    isDownloading = false;
+    button.disabled = false;
+    button.textContent = label;
+  }
+}
+
 function openLabel(sources, position) {
   const { name } = sources[position];
   const repeated = sources.slice(0, position).filter((source) => source.name === name).length;
@@ -181,7 +222,8 @@ function renderDetails(tender, match) {
     el('dl', { class: 'facts' }, facts.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value)))),
     el('div', { class: 'links' }, tender.sources.map((source, position) =>
       el('a', { class: position ? 'quiet bordered' : 'button', href: source.url, target: '_blank', rel: 'noopener' },
-        openLabel(tender.sources, position), position === 0 && icon('external')))),
+        openLabel(tender.sources, position), position === 0 && icon('external'))),
+      el('button', { type: 'button', class: 'quiet bordered', onclick: (event) => download([tender], event.currentTarget) }, 'Baixar edital (.zip)')),
     renderItems(tender, match));
 }
 
@@ -237,6 +279,7 @@ function renderResults() {
   const label = titles[state.view] ?? state.categories[state.view].name;
   $('#list-title').textContent = `${label}: ${plural(results.length, 'processo', 'processos')}`;
   $('#clear-filters').hidden = !hasFilters();
+  $('#download-all').hidden = state.view !== 'starred' || !results.length;
 
   const focused = document.activeElement?.closest?.('.tender')?.dataset.id;
   const focusedLabel = document.activeElement?.getAttribute('aria-label');
@@ -401,6 +444,7 @@ filters.addEventListener('reset', () => setTimeout(() => {
   syncDateRange();
   renderResults();
 }));
+$('#download-all').addEventListener('click', (event) => download(filteredResults().map(({ tender }) => tender), event.currentTarget));
 $('#edit-words').addEventListener('click', () => state.index && openView('words'));
 
 renderRail();
