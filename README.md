@@ -41,6 +41,8 @@ npm run import -- path/to/saved-page.html
 
 The command writes the São Paulo tenders to `imports/`. Pushing that folder starts a new collection.
 
+The site also has a bookmarklet, under **Conferir BLL e BNC**, that saves the same file directly from the results page.
+
 ## Running locally
 
 Requires Node.js 22 or later. There are no dependencies to install.

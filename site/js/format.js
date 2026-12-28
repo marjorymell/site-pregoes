@@ -49,11 +49,13 @@ export function relativeDay(local, now) {
 
 const LOWERCASE_WORDS = new Set(['a', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'para']);
 
+const titleCase = (text) =>
+  text.toLowerCase().replace(/[\p{L}\p{N}]+/gu, (word, index) =>
+    index && LOWERCASE_WORDS.has(word) ? word : word[0].toUpperCase() + word.slice(1));
+
+export const formatCity = (city) => (city === city.toUpperCase() ? titleCase(city) : city);
+
 export function formatOrg({ org, city }) {
-  const name = org
-    .toLowerCase()
-    .replace(/[\p{L}\p{N}]+/gu, (word, index) =>
-      index && LOWERCASE_WORDS.has(word) ? word : word[0].toUpperCase() + word.slice(1))
-    .replace(/^Municipio\b/, 'Município');
+  const name = titleCase(org).replace(/^Municipio\b/, 'Município');
   return fold(name) === fold(`Municipio de ${city}`) ? `Município de ${city}` : `${city}, ${name}`;
 }

@@ -1,9 +1,10 @@
 import { el, icon } from './dom.js';
 import {
-  daysBetween, formatCount, formatDateTime, formatDay, formatMoney, formatOrg, formatRemaining, formatWholeMoney,
+  daysBetween, formatCity, formatCount, formatDateTime, formatDay, formatMoney, formatOrg, formatRemaining, formatWholeMoney,
   hoursBetween, nowInSaoPaulo, plural, relativeDay,
 } from './format.js';
 import { createPackage } from './package.js';
+import { renderImportView } from './import-view.js';
 import { defaultCategories, loadCategories, loadMarks, parseCategories, saveCategories, saveMarks } from './store.js';
 import { createIndex, matchCategory, splitHighlights, toStems } from './words.js';
 import { renderWordsView } from './words-view.js';
@@ -61,12 +62,19 @@ function matchFor(position) {
   };
 }
 
+const hasReadableItems = (tender) => {
+  const items = state.items[tender.id];
+  return items ? items.length > 0 : hasSource(tender, 'PNCP');
+};
+
 function inView(tender, position, view = state.view) {
   if (view === 'starred') return isStarred(tender);
   if (view === 'hidden') return isHidden(tender);
   if (isHidden(tender)) return false;
   if (view === 'all') return true;
-  if (view === 'mine') return state.matches.some((matches) => matches.has(position));
+  const isMine = state.matches.some((matches) => matches.has(position));
+  if (view === 'mine') return isMine;
+  if (view === 'check') return !isMine && !hasReadableItems(tender);
   return state.matches[view].has(position);
 }
 
@@ -104,10 +112,12 @@ function renderRail() {
   $('#categories').replaceChildren(
     link('mine', 'Todas as minhas'),
     ...state.categories.map((category, position) => link(position, category.name)),
+    link('check', 'Conferir à mão'),
     link('all', 'Tudo em São Paulo'),
   );
   $('#marks').replaceChildren(link('starred', 'Interessantes'), link('hidden', 'Descartados'));
   $('#edit-words').toggleAttribute('aria-current', state.view === 'words');
+  $('#open-import').toggleAttribute('aria-current', state.view === 'import');
 }
 
 function setMark(tender, mark) {
@@ -127,10 +137,10 @@ function setMark(tender, mark) {
 function renderItems(tender, match) {
   const items = state.items[tender.id];
   if (!items?.length) {
-    const isPncp = hasSource(tender, 'PNCP');
-    return el('p', { class: 'meta' }, items || isPncp
-      ? 'Os itens ainda não foram lidos. Consulte o edital no portal.'
-      : 'Os itens só estão disponíveis no portal de origem.');
+    const pending = !items && hasSource(tender, 'PNCP');
+    return el('p', { class: 'meta' }, pending
+      ? 'Os itens ainda não foram lidos. Eles entram em uma das próximas coletas.'
+      : 'Os itens só estão disponíveis no edital ou no portal de origem.');
   }
 
   const found = new Set([...(match?.segments ?? [])].map((segment) => segment - 1));
@@ -266,6 +276,7 @@ function renderTender({ tender, match }) {
 
 function renderEmpty() {
   if (state.view === 'starred') return ['Nenhum processo marcado', 'Use a estrela ao lado de um processo para guardá-lo aqui.'];
+  if (state.view === 'check' && !hasFilters()) return ['Nada para conferir', 'Todos os processos abertos tiveram os itens lidos ou já estão nas suas categorias.'];
   if (state.view === 'hidden') return ['Nenhum processo descartado', 'O que você descartar sai das outras listas e fica aqui.'];
   if (hasFilters()) return ['Nenhum processo com esses filtros', 'Limpe os filtros ou tente outra busca.'];
   return ['Nenhum processo aberto com essas palavras', 'Inclua outras palavras na categoria ou volte depois da próxima atualização.'];
@@ -275,10 +286,11 @@ const hasFilters = () => [...new FormData(filters).values()].some(Boolean);
 
 function renderResults() {
   const results = filteredResults();
-  const titles = { mine: 'Todas as minhas', all: 'Tudo em São Paulo', starred: 'Interessantes', hidden: 'Descartados' };
+  const titles = { mine: 'Todas as minhas', check: 'Conferir à mão', all: 'Tudo em São Paulo', starred: 'Interessantes', hidden: 'Descartados' };
   const label = titles[state.view] ?? state.categories[state.view].name;
   $('#list-title').textContent = `${label}: ${plural(results.length, 'processo', 'processos')}`;
   $('#clear-filters').hidden = !hasFilters();
+  $('#list-help').hidden = state.view !== 'check';
   $('#download-all').hidden = state.view !== 'starred' || !results.length;
 
   const focused = document.activeElement?.closest?.('.tender')?.dataset.id;
@@ -367,11 +379,12 @@ function renderWords() {
 function openView(view) {
   state.view = view;
   state.limit = PAGE_SIZE;
-  const editing = view === 'words';
-  $('#list-view').hidden = editing;
-  $('#words-view').hidden = !editing;
+  $('#list-view').hidden = view === 'words' || view === 'import';
+  $('#words-view').hidden = view !== 'words';
+  $('#import-view').hidden = view !== 'import';
   renderRail();
-  if (editing) renderWords();
+  if (view === 'words') renderWords();
+  else if (view === 'import') renderImportView($('#import-view'));
   else renderResults();
   scrollTo(0, 0);
 }
@@ -409,7 +422,9 @@ async function load() {
 
   state.items = items;
   state.firstRun = tenders.reduce((first, tender) => (tender.firstSeenAt < first ? tender.firstSeenAt : first), '9');
-  state.tenders = tenders.filter((tender) => tender.closesAt > state.now);
+  state.tenders = tenders
+    .filter((tender) => tender.closesAt > state.now)
+    .map((tender) => ({ ...tender, city: formatCity(tender.city) }));
   state.index = createIndex(state.tenders.map(segmentsOf));
   computeMatches();
 
@@ -446,6 +461,7 @@ filters.addEventListener('reset', () => setTimeout(() => {
 }));
 $('#download-all').addEventListener('click', (event) => download(filteredResults().map(({ tender }) => tender), event.currentTarget));
 $('#edit-words').addEventListener('click', () => state.index && openView('words'));
+$('#open-import').addEventListener('click', () => state.index && openView('import'));
 
 renderRail();
 $('#results').replaceChildren(...Array.from({ length: 6 }, () => el('div', { class: 'skeleton' })));

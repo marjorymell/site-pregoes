@@ -28,6 +28,7 @@
       <nav aria-label="Categorias" id="categories"></nav>
       <nav aria-label="Minhas marcações" id="marks"></nav>
       <button type="button" class="rail-action" id="edit-words">Editar minhas palavras</button>
+      <button type="button" class="rail-action" id="open-import">Conferir BLL e BNC</button>
       <p class="updated" id="updated"></p>
     </aside>
 
@@ -81,10 +82,12 @@
           <label class="check"><input type="checkbox" name="fresh"> Só novos</label>
           <button type="reset" class="quiet" id="clear-filters" hidden>Limpar filtros</button>
         </form>
+        <p class="intro" id="list-help" hidden>O site não consegue ler os itens destes processos, e o objeto não tem nenhuma das suas palavras. Veja pelo título se algum pode interessar.</p>
         <div id="results" aria-busy="true"></div>
       </section>
 
       <section id="words-view" hidden></section>
+      <section id="import-view" hidden></section>
     </main>
   </div>
 
