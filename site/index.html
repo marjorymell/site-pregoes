@@ -59,8 +59,13 @@
               <option value="2">Até 2 dias</option>
               <option value="7">Até 7 dias</option>
               <option value="15">Até 15 dias</option>
+              <option value="range">Escolher dias</option>
             </select>
           </label>
+          <span class="range" id="date-range" hidden>
+            <label>De <input type="date" name="from" disabled></label>
+            <label>Até <input type="date" name="to" disabled></label>
+          </span>
           <label>Portal
             <select name="source">
               <option value="">Todos</option>

@@ -68,13 +68,16 @@ function inView(tender, position, view = state.view) {
 const countView = (view) => state.tenders.filter((tender, position) => inView(tender, position, view)).length;
 
 function filteredResults() {
-  const { text, modality, city, days, source, fresh } = Object.fromEntries(new FormData(filters));
+  const { text, modality, city, days, from, to, source, fresh } = Object.fromEntries(new FormData(filters));
   const words = toStems(text);
   return state.tenders.flatMap((tender, position) => {
     if (!inView(tender, position)) return [];
     if (modality && tender.modality !== modality) return [];
     if (city && tender.city !== city) return [];
-    if (days && daysBetween(state.now, tender.closesAt) > Number(days)) return [];
+    if (days === 'range') {
+      const day = tender.closesAt.slice(0, 10);
+      if ((from && day < from) || (to && day > to)) return [];
+    } else if (days && daysBetween(state.now, tender.closesAt) > Number(days)) return [];
     if (source && (source === 'outside' ? hasSource(tender, 'PNCP') : !hasSource(tender, source))) return [];
     if (fresh && !isFresh(tender)) return [];
     if (words.length) {
@@ -361,7 +364,20 @@ async function load() {
   renderStatus(meta);
 }
 
+function syncDateRange(changed) {
+  const { days, from, to } = filters.elements;
+  const choosing = days.value === 'range';
+  $('#date-range').hidden = !choosing;
+  for (const input of [from, to]) {
+    input.disabled = !choosing;
+    input.min = state.now.slice(0, 10);
+  }
+  if (changed === from && from.value && (!to.value || to.value < from.value)) to.value = from.value;
+  if (changed === to && to.value && from.value > to.value) from.value = to.value;
+}
+
 let filterTimer;
+filters.addEventListener('change', (event) => syncDateRange(event.target));
 filters.addEventListener('input', () => {
   clearTimeout(filterTimer);
   filterTimer = setTimeout(() => {
@@ -370,7 +386,10 @@ filters.addEventListener('input', () => {
   }, 150);
 });
 filters.addEventListener('submit', (event) => event.preventDefault());
-filters.addEventListener('reset', () => setTimeout(renderResults));
+filters.addEventListener('reset', () => setTimeout(() => {
+  syncDateRange();
+  renderResults();
+}));
 $('#edit-words').addEventListener('click', () => state.index && openView('words'));
 
 renderRail();
