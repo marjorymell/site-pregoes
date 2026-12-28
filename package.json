@@ -1,0 +1,11 @@
+{
+  "name": "site-pregoes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "collect": "node scripts/collect.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

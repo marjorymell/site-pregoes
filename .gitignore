@@ -1,4 +1,4 @@
-# Agent skills installed locally
 .agents/
 .claude/
 skills-lock.json
+data/
